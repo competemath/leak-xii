@@ -40,6 +40,23 @@ class LeakXIITests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rp.resolve_effective_imports("import Tengai", "Bad; rm -rf /")
 
+        surg = rp.resolve_effective_imports(
+            "import Tengai\\nimport TengaiSolver\\nimport Architect",
+            "TengaiData.Topic.AlgebraRingsLinear",
+            mode="surgical-robotics",
+        )
+        self.assertEqual(
+            surg.splitlines(),
+            [
+                "import Tengai.Modes.SurgicalRobotics",
+                "import TengaiSolver",
+                "import Architect",
+                "import TengaiData.Topic.AlgebraRingsLinear",
+            ],
+        )
+        with self.assertRaises(ValueError):
+            rp.resolve_effective_imports("import Tengai", "", mode="unknown-mode")
+
     def test_blueprint_safeguards_reject_axiom_hole(self):
         self.assertNotEqual(bp.forbidden_violations("axiom cheat : False"), [])
         self.assertEqual(bp.forbidden_violations("theorem ok (x : Int) : x = x := by tengai"), [])

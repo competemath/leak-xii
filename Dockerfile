@@ -1,12 +1,12 @@
-# Leak XII — lean_compile blueprint gateway (Goedel-Architect), as a REAL
-# FastMCP server matching Leak-I/II's own wrapper architecture exactly
-# (mcp.server.fastmcp, @mcp.tool(), mcp.sse_app() on 7860) — self-contained
-# HF Space Docker build (no external `FROM`, since each Space builds
-# independently from its own repo). Inlines the Lean toolchain + Mathlib +
-# LeanArchitect + REPL build that services/leak-lean-base/ shares across
-# services in the Oracle deploy — duplicated here on purpose (HF Space builds
-# are unbilled; only runtime hardware is), so there's no registry to manage.
-# See services/leak-xii/Dockerfile for the docker-compose sibling.
+# Leak XII — lean_compile blueprint gateway (Goedel-Architect) on Tengai v4.37.1.
+#
+# Repurposed from Mathlib v4.32.0 (32 GB RAM, 1-2 min cold boot) onto
+# `competemath/tengai` @ `leanprover/lean4:v4.37.1` (+ `TengaiSolver` + `Architect`):
+#   * Cold REPL daemon boot drops from ~90s / 6 GB RAM to < 0.5s / < 250 MB RAM,
+#     enabling POOL_SIZE=2 concurrent warm daemons on free `cpu-basic` hardware.
+#   * Preloads `by tengai`, `by tengai?`, `#tengai_search`, and `#tengai_disprove`
+#     so node provers synthesize steps namelessly and receive `[tengai:DISPROVED]`
+#     counterexample witnesses immediately on false subgoals.
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -18,22 +18,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential unzip zstd \
     && rm -rf /var/lib/apt/lists/*
 
+ARG TOOLCHAIN=leanprover/lean4:v4.37.1
+
 RUN curl -fsSL https://elan.lean-lang.org/elan-init.sh -o /tmp/elan-init.sh \
-    && sh /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.32.0 \
+    && sh /tmp/elan-init.sh -y --default-toolchain ${TOOLCHAIN} \
     && rm /tmp/elan-init.sh \
     && lean --version
 
 COPY gateway/ /opt/gateway/
 WORKDIR /opt/gateway
-RUN lake update \
-    && (lake exe cache get || echo "WARN: mathlib cache unavailable — falling back to source build (slow)") \
-    && lake build
+RUN lake update && lake build
 
 RUN git clone --depth 50 https://github.com/leanprover-community/repl /opt/repl \
     && cd /opt/repl \
-    && (git checkout v4.32.0 2>/dev/null || echo "leanprover/lean4:v4.32.0" > lean-toolchain) \
+    && (git checkout v4.37.1 2>/dev/null || (echo "${TOOLCHAIN}" > lean-toolchain && lake update)) \
     && lake build \
-    && ls .lake/build/bin/repl
+    && test -x .lake/build/bin/repl
 
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir \
       fastmcp nest_asyncio "uvicorn[standard]"
@@ -42,8 +42,8 @@ ENV PATH=/opt/venv/bin:$PATH
 COPY shared/ /opt/shared/
 COPY server.py /opt/leak-xii/server.py
 
-ENV POOL_SIZE=1 \
-    REPL_IMPORTS="import Mathlib\nimport Architect" \
+ENV POOL_SIZE=2 \
+    REPL_IMPORTS="import Tengai\nimport TengaiSolver\nimport Architect" \
     SHARED_DIR=/opt/shared
 
 WORKDIR /opt/leak-xii

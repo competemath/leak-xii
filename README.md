@@ -7,21 +7,15 @@ colorFrom: blue
 colorTo: green
 sdk: docker
 pinned: false
+short_description: Goedel-Architect lean_compile gateway on Tengai v4.37.1 + TengaiSolver
 ---
 
-# Leak XII — `lean_compile` gateway
+# Leak XII — `lean_compile` Gateway on Tengai @ v4.37.1
 
-The Goedel-Architect blueprint compile gate: structural safeguards ->
-warm-daemon Lean compile (Mathlib v4.32.0 + [LeanArchitect](https://github.com/hanwenzhu/LeanArchitect)
-preloaded) -> blueprint graph validation. Node-mode canonical rebuild +
-negation channel. See the `architect` strategy in
-[nextjs-ai-chatbot](https://github.com/mikael-bashir/nextjs-ai-chatbot).
+The Goedel-Architect blueprint & node compile gate, repurposed from Mathlib `v4.32.0`
+onto **[Tengai](https://github.com/competemath/tengai)** (`leanprover/lean4:v4.37.1`)
+with **`TengaiSolver`** (`by tengai`, `by tengai?`, `#tengai_search`, `#tengai_disprove`)
+and zero-dependency **`Architect`** (`@[blueprint]`, `sorry_using [...]`) preloaded.
 
-**First request after any cold start/wake takes ~1-2 min** while the Lean
-daemon imports Mathlib. `/health` reports `ready` once warm.
-
-Set the `LEAK_SERVICE_TOKEN` Space secret to require
-`Authorization: Bearer <token>` on every request except `/health`.
-
-Recommended hardware: `cpu-upgrade` (8 vCPU / 32 GB) — a single warm daemon
-with Mathlib + Architect imported needs several GB resident.
+- **Sub-second warm daemon startup (`< 0.5s`, `< 250 MB` RAM)** vs 1–2 minutes and 6+ GB RAM on Mathlib — runs `POOL_SIZE=2` concurrent daemons comfortably on free `cpu-basic` hardware.
+- **Nameless synthesis & counterexample feedback**: node submissions can close steps with `by tengai` / `by tengai?`, and false subgoals refuted by `Tengai.Negative` return `[tengai:DISPROVED]` (`"disprovedByTengai": true`) with the concrete counterexample witness.

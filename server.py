@@ -1,11 +1,8 @@
-"""Leak XII — the Goedel-Architect `lean_compile` gateway.
+"""Leak XII — the Goedel-Architect `lean_compile` gateway on Tengai v4.37.1.
 
-Real FastMCP server (matching Leak-I/II's own wrapper architecture exactly:
-mcp.server.fastmcp.FastMCP, @mcp.tool(), served via mcp.sse_app() + uvicorn
-on 7860) rather than a bespoke REST API, so the app's existing "Add Server"
-flow can register and live-handshake against it like every other Leak
-server. All compile logic below is unchanged from the REST version — only
-the outer interface changed.
+FastMCP server (`mcp.server.fastmcp.FastMCP`, `@mcp.tool()`, served via
+`mcp.sse_app()` + uvicorn on 7860) backed by warm `Tengai` + `TengaiSolver`
++ `Architect` Lean `v4.37.1` REPL daemons (< 0.5s cold boot, < 250 MB RAM).
 
 One tool, three modes, mirroring the paper's compile gate exactly:
 
@@ -356,6 +353,7 @@ async def _compile_node(code: str, target_name: str, target_signature: str,
                     "errors": errs, "openGoals": goals, "report": report}
 
         infos = _info_output(warns)
+        disproved = any("[tengai:DISPROVED]" in (e.get("msg") or "") for e in errs)
         if errs:
             report = "Compilation FAILED. Lean errors:\n" + _fmt_errors(errs) + _fmt_info(infos)
         elif not solve:
@@ -368,6 +366,7 @@ async def _compile_node(code: str, target_name: str, target_signature: str,
                       "Proof COMPLETE — solve registered. ") + "Compilation SUCCESSFUL."
         return {"ok": solve, "solve": solve, "negated": negated, "phase": "compile",
                 "errors": errs, "openGoals": goals, "info": infos,
+                "disprovedByTengai": disproved,
                 "resourceLimit": _is_resource_limit(errs), "report": report}
 
     if main is not None:

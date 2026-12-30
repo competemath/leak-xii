@@ -493,8 +493,11 @@ def precheck_blueprint(code: str, target_name: str, target_signature: str) -> li
     if not block_comments_balanced(code):
         v.append("unbalanced '/- ... -/' block comments")
     stripped = strip_comments(code)
-    if not re.search(r"^\s*import\s+Mathlib\s*$", stripped, re.M):
-        v.append("missing 'import Mathlib'")
+    has_tengai = bool(re.search(r"^\s*import\s+Tengai(?:\.\S+)?\s*$", stripped, re.M))
+    has_legacy_mathlib = bool(re.search(r"^\s*import\s+Mathlib\s*$", stripped, re.M))
+    allow_legacy = _env_flag("ALLOW_LEGACY_MATHLIB_IMPORT", True)
+    if not (has_tengai or (allow_legacy and has_legacy_mathlib)):
+        v.append("missing 'import Tengai'")
     if not re.search(r"^\s*import\s+Architect\s*$", stripped, re.M):
         v.append("missing 'import Architect'")
     v += forbidden_violations(stripped)
